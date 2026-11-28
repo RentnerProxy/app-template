@@ -309,6 +309,10 @@ export function startDevCore({
             } catch {
                 return problem(400, 'invalidRequest', 'Invalid App API request.')
             }
+            // A newer generation may have replaced this one while the body arrived.
+            if (superseded) {
+                return problem(412, 'staleGeneration', 'A newer app generation replaced this one.')
+            }
             return dispatch({ name, parameter, idempotencyKey, body }, request)
         },
     })

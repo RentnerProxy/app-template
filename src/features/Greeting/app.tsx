@@ -32,7 +32,11 @@ function Greeting() {
             {state.route === 'details' ? (
                 <p>{labels.detailsText}</p>
             ) : (
-                <section className="greeting-editor" aria-label={labels.app} aria-busy={state.busy}>
+                <section
+                    className="greeting-editor"
+                    aria-label={labels.app}
+                    aria-busy={state.busy || state.reading}
+                >
                     <p className="greeting">{state.greeting}</p>
                     <label htmlFor="greeting">{labels.field}</label>
                     <input

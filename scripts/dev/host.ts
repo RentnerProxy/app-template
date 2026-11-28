@@ -10,6 +10,8 @@ interface DevHostOptions {
     dataDirectory: string
     databaseAdminUrl?: string
     port?: number
+    /** Cancel the startup: the app is not started, or is stopped again. */
+    signal?: AbortSignal
 }
 
 const assetPrefix = '/__app-ui/greeting-fixture/'
@@ -104,6 +106,7 @@ export async function startDevHost({
     dataDirectory,
     databaseAdminUrl,
     port = 0,
+    signal,
 }: DevHostOptions) {
     for (const filename of assets.keys()) {
         if (!(await Bun.file(join(uiDirectory, filename)).exists())) {
@@ -122,6 +125,7 @@ export async function startDevHost({
         dataDirectory,
         ...(executable && { executable }),
         ...(databaseAdminUrl && { databaseAdminUrl }),
+        ...(signal && { signal }),
     })
 
     try {

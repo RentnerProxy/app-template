@@ -51,6 +51,7 @@ export function useGreetingLogic() {
     const [context, setContext] = useState<Context>()
     const [form, setForm] = useState<GreetingForm>()
     const [savingBinding, setSavingBinding] = useState<string>()
+    const [readingBinding, setReadingBinding] = useState<string>()
     const [failedBinding, setFailedBinding] = useState<string>()
     const binding = context ? sessionKey(context) : undefined
     const ready = context?.ready ?? false
@@ -85,26 +86,40 @@ export function useGreetingLogic() {
             active &&
             channel.isCurrent(binding) &&
             (latestSave.current === saveAtStart || latestSave.current?.binding !== binding)
-        void channel.greeting(binding, 'get-greeting', {}).then(
-            (greeting) => {
-                if (canApply()) {
-                    setForm({ binding, greeting, draft: greeting })
-                }
-            },
-            () => {
-                if (canApply()) {
-                    setFailedBinding(binding)
-                    reportLoadError()
-                }
-            },
-        )
+        setReadingBinding(binding)
+        void channel
+            .greeting(binding, 'get-greeting', {})
+            .then(
+                (greeting) => {
+                    if (canApply()) {
+                        // A new read of the same session keeps an unsaved draft.
+                        setForm((entry) =>
+                            entry?.binding === binding && entry.draft !== entry.greeting
+                                ? { ...entry, greeting }
+                                : { binding, greeting, draft: greeting },
+                        )
+                    }
+                },
+                () => {
+                    if (canApply()) {
+                        setFailedBinding(binding)
+                        reportLoadError()
+                    }
+                },
+            )
+            // Applied or discarded, the read is over.
+            .finally(() => {
+                if (active) setReadingBinding(undefined)
+            })
         return () => {
             active = false
+            setReadingBinding(undefined)
         }
     }, [ready, binding])
 
     const current = form?.binding === binding ? form : undefined
     const busy = binding !== undefined && savingBinding === binding
+    const reading = binding !== undefined && readingBinding === binding
     const editable = ready && current !== undefined && !busy
     const next = readGreeting({ greeting: current?.draft.trim() })
     const disabled = !editable || next === undefined || next === current?.greeting
@@ -141,6 +156,7 @@ export function useGreetingLogic() {
             greeting: current?.greeting ?? '',
             draft: current?.draft ?? '',
             busy,
+            reading,
             waiting: !editable && (binding === undefined || failedBinding !== binding),
             ready,
             editable,
