@@ -78,37 +78,57 @@ try {
             await expect(save).toBeEnabled()
             await expect(frame.getByText(defaultGreeting, { exact: true })).toBeVisible()
 
-            const releaseRead = Promise.withResolvers<void>()
-            let holdRead = true
-            await page.route('**/dev/v1/greeting', async (route) => {
-                if (!holdRead || !isGreetingRead(route.request())) return route.fallback()
-                holdRead = false
-                await releaseRead.promise
-                await route.fulfill({ json: { greeting: defaultGreeting } })
-            })
-            try {
-                const ready = page.getByRole('checkbox', { name: 'App ready' })
+            const editor = frame.locator('section.greeting-editor')
+            const ready = page.getByRole('checkbox', { name: 'App ready' })
+            /**
+             * Toggle readiness so the app reads again, and hold that read until `release` is
+             * resolved. It is then answered with `answer`, or passed to the backend.
+             */
+            async function readAgain(release: Promise<void>, answer?: string) {
+                let hold = true
+                await page.route('**/dev/v1/greeting', async (route) => {
+                    if (!hold || !isGreetingRead(route.request())) return route.fallback()
+                    hold = false
+                    await release
+                    if (answer === undefined) return route.fallback()
+                    return route.fulfill({ json: { greeting: answer } })
+                })
                 await ready.uncheck()
                 await expect(input).toBeDisabled()
                 await Promise.all([page.waitForRequest(isGreetingRead), ready.check()])
+                // The app marks the editor busy until it has applied or discarded the read.
+                await expect(editor).toHaveAttribute('aria-busy', 'true')
+            }
+
+            // A read of the same session keeps a draft that was edited while it was pending.
+            const draftRead = Promise.withResolvers<void>()
+            try {
+                await readAgain(draftRead.promise)
+                const draft = 'Noch nicht gespeichert'
+                await input.fill(draft)
+                draftRead.resolve()
+                await expect(editor).toHaveAttribute('aria-busy', 'false')
+                await expect(input).toHaveValue(draft)
+                await expect(frame.getByText(defaultGreeting, { exact: true })).toBeVisible()
+            } finally {
+                draftRead.resolve()
+            }
+
+            // A read that a save overtook is discarded.
+            await input.fill(greeting)
+            const staleRead = Promise.withResolvers<void>()
+            try {
+                await readAgain(staleRead.promise, defaultGreeting)
                 await input.press('Enter')
                 await page.getByRole('button', { name: 'Confirm' }).click()
                 await expect(frame.getByText(greeting, { exact: true })).toBeVisible()
                 await expect(frame.getByText('Gruß gespeichert', { exact: true })).toBeVisible()
-                const readResponse = page.waitForResponse((response) =>
-                    isGreetingRead(response.request()),
-                )
-                releaseRead.resolve()
-                await readResponse
-                await frame.locator('html').evaluate(
-                    () =>
-                        new Promise<void>((resolve) => {
-                            requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-                        }),
-                )
+                await expect(editor).toHaveAttribute('aria-busy', 'true')
+                staleRead.resolve()
+                await expect(editor).toHaveAttribute('aria-busy', 'false')
                 await expect(input).toHaveValue(greeting)
             } finally {
-                releaseRead.resolve()
+                staleRead.resolve()
             }
 
             await page.getByRole('button', { name: 'Replace app' }).click()

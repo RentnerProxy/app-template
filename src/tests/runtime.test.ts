@@ -4,8 +4,38 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import app from '../../app.config.json'
-import { startDevRuntime } from '../../scripts/dev/runtime.ts'
+import { negotiatedVersions, startDevRuntime } from '../../scripts/dev/runtime.ts'
 import { defaultGreeting } from '../lib/greeting.ts'
+
+test.skipIf(process.platform !== 'linux')(
+    'The backend refuses a bootstrap that tells it versions it did not negotiate',
+    async () => {
+        const dataDirectory = await mkdtemp(join(tmpdir(), 'greeting-runtime-test-'))
+        const executable = process.env.GREETING_APP_EXECUTABLE
+        const options = { dataDirectory, ...(executable && { executable }) }
+        try {
+            // A 1.1.0 platform negotiates 1.0.0 for `>=1.0.0` ranges, so it never tells 1.1.0.
+            for (const versions of [
+                { appProtocol: '1.1.0', platformApi: '1.1.0', uiBridge: '1.1.0' },
+                { ...negotiatedVersions, platformApi: '1.1.0' },
+            ]) {
+                await expect(startDevRuntime({ ...options, versions })).rejects.toThrow(
+                    'Greeting app exited before readiness',
+                )
+            }
+            const runtime = await startDevRuntime(options)
+            try {
+                const ready = await (await runtime.fetchApp('ready')).json()
+                expect(ready).toMatchObject({ protocolVersion: '1.0.0' })
+            } finally {
+                await runtime.stop()
+            }
+        } finally {
+            await rm(dataDirectory, { recursive: true, force: true })
+        }
+    },
+    15_000,
+)
 
 test.skipIf(process.platform !== 'linux')(
     'Greeting uses scoped v1 IPC and persists across restart',
