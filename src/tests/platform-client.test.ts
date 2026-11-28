@@ -261,7 +261,8 @@ linuxTest('A change whose body arrives after a supersede does not apply', () =>
             }),
             signal: AbortSignal.timeout(5_000),
         })
-        await Bun.sleep(100)
+        // Supersede only once the stub passed its first generation check and reads the body.
+        while (core.bodyReads() === 0) await Bun.sleep(5)
         core.supersede()
         rest.resolve()
         const stale = await response

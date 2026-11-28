@@ -90,6 +90,7 @@ export function startDevCore({
     let sequence = 0
     let floor = 0
     let contextCalls = 0
+    let bodyReads = 0
     let superseded = false
     let dropNextResponse = false
 
@@ -301,6 +302,7 @@ export function startDevCore({
                 if ('idempotencyKey' in operation) parseProtocolDocument('RecordId', idempotencyKey)
                 if ('request' in operation) {
                     if (!request.body || !hasJsonContentType(request.headers)) throw new Error()
+                    bodyReads += 1
                     body = parseProtocolDocument(
                         operation.request,
                         await readJson(request.body, rpcLimits.maxJsonBytes),
@@ -319,6 +321,8 @@ export function startDevCore({
 
     return {
         contextCalls: () => contextCalls,
+        /** How many requests passed the generation check and started to read their body. */
+        bodyReads: () => bodyReads,
         notifications: notifications as readonly unknown[],
         auditEvents: auditEvents as readonly unknown[],
         publishEvent,
