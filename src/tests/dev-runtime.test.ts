@@ -19,6 +19,8 @@ interface Fixture {
     executable: (mode: 'ready' | 'slow-ready' | 'exit') => Promise<string>
     /** What the fake backend received, once it has started. */
     report: () => Promise<FakeAppReport | undefined>
+    /** Whether a slow readiness reply is under way, so the runtime waits for its body. */
+    probed: () => Promise<boolean>
 }
 
 const quote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`
@@ -42,6 +44,7 @@ async function withFakeApp(run: (fixture: Fixture) => Promise<void>) {
                 const text = await readFile(reportFile, 'utf8').catch(() => undefined)
                 return text === undefined ? undefined : (JSON.parse(text) as FakeAppReport)
             },
+            probed: () => exists(reportFile + '.probed'),
         })
     } finally {
         await rm(directory, { recursive: true, force: true })
@@ -73,7 +76,7 @@ linuxTest('The readiness probe keeps to the startup deadline, including its body
 )
 
 linuxTest('A cancelled startup stops the app and removes the runtime directory', () =>
-    withFakeApp(async ({ dataDirectory, executable, report }) => {
+    withFakeApp(async ({ dataDirectory, executable, report, probed }) => {
         await expect(
             startDevRuntime({
                 dataDirectory,
@@ -90,8 +93,10 @@ linuxTest('A cancelled startup stops the app and removes the runtime directory',
             startupTimeoutMs: 30_000,
             signal: shutdown.signal,
         })
-        let received: FakeAppReport | undefined
-        while (!(received = await report())) await Bun.sleep(20)
+        // Cancel while the runtime waits for the body of a readiness reply.
+        while (!(await probed())) await Bun.sleep(20)
+        const received = await report()
+        if (!received) throw new Error('The fake backend did not start')
         const cancelled = performance.now()
         shutdown.abort()
         await expect(startup).rejects.toMatchObject({ name: 'AbortError' })

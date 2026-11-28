@@ -104,12 +104,17 @@ export async function startDevRuntime({
         })
     }
 
-    function fetchApp(path: 'health' | 'ready', scope?: Scope, timeout = timeoutMs) {
+    function fetchApp(
+        path: 'health' | 'ready',
+        scope?: Scope,
+        { timeout = timeoutMs, cancel }: { timeout?: number; cancel?: AbortSignal } = {},
+    ) {
+        const deadline = AbortSignal.timeout(Math.max(1, Math.ceil(timeout)))
         return fetch('http://localhost/app/v1/' + path, {
             unix: appSocket,
             headers: headers(appCredential, scope),
             // The signal also ends a body read that is still running.
-            signal: AbortSignal.timeout(Math.max(1, Math.ceil(timeout))),
+            signal: cancel ? AbortSignal.any([deadline, cancel]) : deadline,
         })
     }
 
@@ -216,9 +221,12 @@ export async function startDevRuntime({
             if (launched.exitCode !== null || launched.signalCode !== null) {
                 throw new Error('Greeting app exited before readiness')
             }
-            // The probe and its body keep to the remaining startup budget.
-            const remaining = deadline - performance.now()
-            const readiness = await fetchApp('ready', undefined, remaining).catch(() => undefined)
+            // The probe and its body keep to the remaining startup budget and end on a cancel.
+            const probe = {
+                timeout: deadline - performance.now(),
+                ...(signal && { cancel: signal }),
+            }
+            const readiness = await fetchApp('ready', undefined, probe).catch(() => undefined)
             if (readiness?.ok) {
                 const body: unknown = await readiness.json().catch(() => unread)
                 signal?.throwIfAborted()

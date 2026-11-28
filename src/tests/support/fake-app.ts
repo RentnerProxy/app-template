@@ -4,9 +4,11 @@
  * calls the platform context like the real backend and serves readiness:
  *
  * - `ready` answers at once.
- * - `slow-ready` sends the headers and the first byte at once, and the rest a minute later.
+ * - `slow-ready` sends the headers and the first byte at once, and the rest a minute later. It
+ *   creates `<report>.probed` when the first such reply is under way.
  * - `exit` exits before it serves.
  */
+import { writeFileSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 
 import app from '../../../app.config.json'
@@ -66,6 +68,9 @@ const server = Bun.serve({
         const body = new ReadableStream<Uint8Array>({
             async start(controller) {
                 controller.enqueue(readiness.subarray(0, 1))
+                // Give the reply a moment to leave before the test acts on it.
+                await Bun.sleep(50)
+                writeFileSync(report + '.probed', '')
                 await Bun.sleep(60_000)
                 controller.enqueue(readiness.subarray(1))
                 controller.close()
