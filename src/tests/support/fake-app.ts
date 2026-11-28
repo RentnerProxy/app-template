@@ -9,7 +9,7 @@
  * - `exit` exits before it serves.
  */
 import { writeFileSync } from 'node:fs'
-import { writeFile } from 'node:fs/promises'
+import { rename, writeFile } from 'node:fs/promises'
 
 import app from '../../../app.config.json'
 
@@ -37,7 +37,9 @@ const received: FakeAppReport = {
     urlFile,
     urlFileExists: urlFile !== null && (await Bun.file(urlFile).exists()),
 }
-await writeFile(report, JSON.stringify(received))
+// Publish the report whole, so a test that polls for it never reads a partial file.
+await writeFile(report + '.tmp', JSON.stringify(received))
+await rename(report + '.tmp', report)
 if (mode === 'exit') process.exit(3)
 
 await fetch('http://localhost/platform/v1/context', {
