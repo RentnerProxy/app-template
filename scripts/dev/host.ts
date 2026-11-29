@@ -2,6 +2,7 @@ import { join } from 'node:path'
 
 import { isRecord, isRecordId, readGreeting } from '../../src/lib/greeting.ts'
 
+import { answerPlatformCall } from './platform-call.ts'
 import { startDevRuntime } from './runtime.ts'
 
 interface DevHostOptions {
@@ -139,6 +140,9 @@ export async function startDevHost({
                 if (request.headers.get('Host') !== host) return new Response(null, { status: 403 })
                 const { pathname, search } = new URL(request.url)
                 if (search) return new Response(null, { status: 404 })
+                if (pathname === '/dev/v1/platform-call') {
+                    return await answerPlatformCall(request, runtime.callOperation)
+                }
                 if (pathname === '/dev/v1/greeting') {
                     if (
                         request.method !== 'POST' ||
