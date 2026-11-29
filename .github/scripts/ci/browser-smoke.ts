@@ -1,4 +1,4 @@
-import { equal } from 'node:assert/strict'
+import { deepEqual, equal } from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
@@ -165,6 +165,27 @@ try {
             await expect(frame.locator('html')).toHaveAttribute('data-theme', 'light')
             equal(external.length, 0, 'The packaged UI made an external request')
             equal(errors.length, 0, errors.join('\n'))
+
+            // The platform dev server's app UI preview forwards operations to the stub.
+            const forward = async (operationId: string, permissionKeys: string[], payload = {}) => {
+                const response = await fetch(new URL('/dev/v1/platform-call', host.url), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        operationId,
+                        payload,
+                        idempotencyKey: 'smoke-preview',
+                        permissionKeys,
+                    }),
+                })
+                return (await response.json()) as { ok: boolean; problem?: { code: string } }
+            }
+            deepEqual(await forward('get-greeting', ['greeting-read']), {
+                ok: true,
+                payload: { greeting },
+            })
+            const denied = await forward('save-greeting', ['greeting-read'], { greeting: 'Hi' })
+            equal(denied.problem?.code, 'scopeDenied')
             console.log('Packaged Greeting passed the sandboxed browser smoke')
         } finally {
             await browser.close()

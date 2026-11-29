@@ -20,6 +20,8 @@ Open the loopback URL printed by `bun run dev`. The local Platform stub starts t
 
 The stub also serves the `core.sock` platform API from the published contract: context, authorization checks, notifications, audit events, owned proxy host changes as durable operations, and the event stream. Operations it does not simulate answer `501 notImplemented`. To give the app a database, set `APP_DEV_DATABASE_URL` to the superuser URL of a disposable PostgreSQL 18. The stub then provisions the database and runs the migrations like the platform. `bun run test` runs the database test when `APP_TEST_DATABASE_URL` points to such a server.
 
+To see the UI drawn the way the platform draws installed apps, start a platform checkout's dev server with `APP_UI_DEV_DIR` set to this repository's absolute `dist/dev-ui` path and `APP_UI_DEV_API` set to the stub URL followed by `dev/v1/platform-call`, then open `/dev/app-ui` there as the owner. Pick UI bridge 1.0.0 for Greeting. The preview forwards app operations to the stub with the permission keys chosen on that page, and the stub checks them against `api/openapi.json` like the platform does.
+
 `bun run build` writes a `.tar.zst` development archive under `dist/` with a synthetic source identity. GitHub CI builds the same package on both Linux architectures and attaches development archives with the tested repository ID and commit.
 
 ## Adapt the app
