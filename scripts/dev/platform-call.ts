@@ -22,7 +22,10 @@ const securityHeaders = {
 }
 
 function problem(status: number, code: string, title: string) {
-    return Response.json({ ok: false, problem: { status, code, title } }, { headers: securityHeaders })
+    return Response.json(
+        { ok: false, problem: { status, code, title } },
+        { headers: securityHeaders },
+    )
 }
 
 /**
