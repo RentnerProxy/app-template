@@ -1,7 +1,10 @@
 import { ToastProvider } from '@rentnerkev/toasts'
+import { mountAppUi } from '@rentnerproxy/app-ui/react'
 import { createRoot } from 'react-dom/client'
 
-import { maxGreetingLength } from '@/lib/greeting.ts'
+import { isRecordId, maxGreetingLength } from '@/lib/greeting.ts'
+
+import HostGreeting from '../HostGreeting/index.tsx'
 
 import { useGreetingLogic } from './Hooks/useGreetingLogic.ts'
 
@@ -72,4 +75,12 @@ function Greeting() {
 
 const container = document.getElementById('root')
 if (!container) throw new Error('Greeting mount is missing')
-createRoot(container).render(<Greeting />)
+// The platform names the slot and, for a host row action, the host in the fragment. The row
+// action is drawn by the platform from UI kit elements; the page renders in this frame.
+const fragment = new URLSearchParams(window.location.hash.slice(1))
+if (fragment.get('slot') === 'proxyHostTab') {
+    const hostId = fragment.get('hostId')
+    mountAppUi(<HostGreeting hostId={isRecordId(hostId) ? hostId : undefined} />, { container })
+} else {
+    createRoot(container).render(<Greeting />)
+}

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { join } from 'node:path'
 
-import { parseAppManifest } from '@rentnerproxy/app-contracts'
+import { checkUiExtensions, parseAppManifest } from '@rentnerproxy/app-contracts'
 
 import openapi from '../../api/openapi.json'
 import app from '../../app.config.json'
@@ -36,4 +36,16 @@ test('The native presentation uses declared routes, dialogs, operations and limi
         expect(fields).toBeArray()
         for (const field of fields ?? []) expect(field).toMatchObject({ minLength, maxLength })
     }
+})
+
+test('The host table gets a greeting column and row action, and the page stays', () => {
+    const source = { repositoryId: '1', commit: '0'.repeat(40) }
+    const extensions = checkUiExtensions({ ...app, target: 'linux-amd64', source }, openapi)
+    expect(extensions?.extensions.map(({ target, id }) => `${target}:${id}`)).toEqual([
+        'app.page:greeting',
+        'proxyHosts.table.column:host-greeting',
+        'proxyHosts.table.rowAction:edit-host-greeting',
+    ])
+    // The column and its cells need the grant that lets the platform filter hosts.
+    expect(app.capabilities).toEqual([{ id: 'proxy.hosts.read.v1', scope: 'proxyHosts' }])
 })
