@@ -1,8 +1,7 @@
 import { useAppCall, useAppContext, useToast } from '@rentnerproxy/app-ui/react'
 import { useEffect, useState } from 'react'
 
-import { readGreeting } from '@/lib/greeting.ts'
-import { readHostGreetingSave } from '@/lib/host-greeting.ts'
+import { readHostGreeting, readHostGreetingSave } from '@/lib/host-greeting.ts'
 
 import { hostGreetingCopy } from '../copy.ts'
 
@@ -43,7 +42,10 @@ export function useHostGreetingLogic(hostId: string | undefined) {
     const [loaded, setLoaded] = useState<Loaded>()
     const [saves, setSaves] = useState(0)
     const [pending, setPending] = useState(false)
-    const [draft, setDraft] = useState<string>()
+    // What the user typed in this session; a new session starts from the stored greeting, as the
+    // platform forgets the draft of a form that is no longer drawn.
+    const [typed, setTyped] = useState<{ readonly key: string; readonly value: string }>()
+    const draft = typed?.key === key ? typed.value : undefined
 
     useEffect(() => {
         if (!ready || !canRead || hostId === undefined) return
@@ -69,14 +71,15 @@ export function useHostGreetingLogic(hostId: string | undefined) {
     const invalid =
         draft !== undefined &&
         draftGreeting(draft) !== null &&
-        readGreeting({ greeting: draftGreeting(draft) }) === undefined
+        readHostGreeting(draftGreeting(draft)) === undefined
 
     return {
         state: {
             labels,
             missingHost: hostId === undefined,
+            // Until the platform sends the context, nothing is known about the user's access.
+            loading: context === undefined || !ready || (canRead && current === undefined),
             denied: context !== undefined && !canRead,
-            loading: canRead && current === undefined,
             loadError: current?.ok === false,
             greeting,
             canWrite,
@@ -90,19 +93,26 @@ export function useHostGreetingLogic(hostId: string | undefined) {
         },
         handler: {
             handleChange: ({ values }: { readonly values: Readonly<Record<string, unknown>> }) => {
-                setDraft(typeof values.greeting === 'string' ? values.greeting : undefined)
+                if (typeof values.greeting === 'string') setTyped({ key, value: values.greeting })
             },
             handleSubmit: ({ values }: { readonly values: Readonly<Record<string, unknown>> }) => {
                 const next = draftGreeting(values.greeting)
                 if (!canWrite || pending || hostId === undefined) return
-                if (next !== null && readGreeting({ greeting: next }) === undefined) return
+                if (next !== null && readHostGreeting(next) === undefined) {
+                    // Naming the error redraws the form, which answers the platform's pending submit.
+                    setTyped({
+                        key,
+                        value: typeof values.greeting === 'string' ? values.greeting : '',
+                    })
+                    return
+                }
                 setPending(true)
                 call('save-host-greeting', { hostId, greeting: next })
                     .then((payload) => {
                         const saved = readHostGreetingSave(payload)
                         setLoaded({ key, ok: true, greeting: saved ? saved.greeting : next })
                         setSaves((count) => count + 1)
-                        setDraft(undefined)
+                        setTyped(undefined)
                         toast({ tone: 'success', heading: labels.savedTitle, text: labels.saved })
                     })
                     .catch(() => {

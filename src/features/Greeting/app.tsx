@@ -2,7 +2,8 @@ import { ToastProvider } from '@rentnerkev/toasts'
 import { mountAppUi } from '@rentnerproxy/app-ui/react'
 import { createRoot } from 'react-dom/client'
 
-import { isRecordId, maxGreetingLength } from '@/lib/greeting.ts'
+import { maxGreetingLength } from '@/lib/greeting.ts'
+import { isProxyHostId } from '@/lib/host-greeting.ts'
 
 import HostGreeting from '../HostGreeting/index.tsx'
 
@@ -80,7 +81,9 @@ if (!container) throw new Error('Greeting mount is missing')
 const fragment = new URLSearchParams(window.location.hash.slice(1))
 if (fragment.get('slot') === 'proxyHostTab') {
     const hostId = fragment.get('hostId')
-    mountAppUi(<HostGreeting hostId={isRecordId(hostId) ? hostId : undefined} />, { container })
+    mountAppUi(<HostGreeting hostId={isProxyHostId(hostId) ? hostId : undefined} />, {
+        container,
+    })
 } else {
     createRoot(container).render(<Greeting />)
 }

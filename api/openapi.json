@@ -358,8 +358,8 @@
                 "properties": {
                     "hostId": {
                         "type": "string",
-                        "description": "The proxy host ID the platform passed.",
-                        "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+                        "description": "The platform proxy host ID: a lowercase UUID.",
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
                     }
                 },
                 "additionalProperties": false
@@ -370,8 +370,8 @@
                 "properties": {
                     "hostId": {
                         "type": "string",
-                        "description": "The proxy host ID the platform passed.",
-                        "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+                        "description": "The platform proxy host ID: a lowercase UUID.",
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
                     },
                     "greeting": {
                         "type": ["string", "null"],

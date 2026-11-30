@@ -7,6 +7,7 @@ registerRemoteDom()
 
 const { default: HostGreeting } = await import('../features/HostGreeting/index.tsx')
 const { openAppUi } = await import('./support/remote-platform.tsx')
+const host = '0198d98a-0000-7000-8000-000000000001'
 type Platform = Awaited<ReturnType<typeof openAppUi>>
 type Answer = Parameters<typeof openAppUi>[0]['answer']
 
@@ -21,15 +22,15 @@ afterAll(unregisterRemoteDom)
 
 function app(greeting: string | null = 'Moin!', save?: Answer): Answer {
     return (operationId, payload) => {
-        if (operationId === 'get-host-greeting') return { hostId: 'host-1', greeting }
+        if (operationId === 'get-host-greeting') return { hostId: host, greeting }
         if (operationId === 'save-host-greeting')
-            return save ? save(operationId, payload) : { hostId: 'host-1', ...payload }
+            return save ? save(operationId, payload) : { hostId: host, ...payload }
         return { status: 404, code: 'notFound' }
     }
 }
 
 async function open(options: Partial<Parameters<typeof openAppUi>[0]> & { answer: Answer }) {
-    platform = await openAppUi({ app: <HostGreeting hostId="host-1" />, ...options })
+    platform = await openAppUi({ app: <HostGreeting hostId={host} />, ...options })
     return platform
 }
 
@@ -52,9 +53,7 @@ test('The row action draws a platform dialog with the host greeting form', async
     const actions = remote.find('ui-form-actions')
     expect(actions.slot).toBe('footer')
     expect(actions.properties).toMatchObject({ saveLabel: 'Save greeting', closeLabel: 'Close' })
-    expect(remote.calls).toEqual([
-        { operationId: 'get-host-greeting', payload: { hostId: 'host-1' } },
-    ])
+    expect(remote.calls).toEqual([{ operationId: 'get-host-greeting', payload: { hostId: host } }])
 })
 
 test('A save stores the trimmed greeting, and an empty one removes it', async () => {
@@ -63,7 +62,7 @@ test('A save stores the trimmed greeting, and an empty one removes it', async ()
     await remote.emit(form, 'submit', { values: { greeting: '  Servus!  ' }, version: 'saved-0' })
     expect(remote.calls.at(-1)).toEqual({
         operationId: 'save-host-greeting',
-        payload: { hostId: 'host-1', greeting: 'Servus!' },
+        payload: { hostId: host, greeting: 'Servus!' },
     })
     expect(remote.find('ui-form').properties).toMatchObject({
         values: { greeting: 'Servus!' },
@@ -71,7 +70,7 @@ test('A save stores the trimmed greeting, and an empty one removes it', async ()
     })
     expect(remote.toasts.at(-1)).toMatchObject({ tone: 'success', heading: 'Greeting saved' })
     await remote.emit(form, 'submit', { values: { greeting: '' }, version: 'saved-1' })
-    expect(remote.calls.at(-1)?.payload).toEqual({ hostId: 'host-1', greeting: null })
+    expect(remote.calls.at(-1)?.payload).toEqual({ hostId: host, greeting: null })
 })
 
 test('The app names an invalid greeting and does not save it', async () => {
@@ -79,8 +78,25 @@ test('The app names an invalid greeting and does not save it', async () => {
     const form = remote.find('ui-form')
     await remote.emit(form, 'change', { values: { greeting: 'a\nb' }, dirty: true, valid: true })
     expect(remote.find('ui-text-field').properties.error).toContain('120 characters')
-    await remote.emit(form, 'submit', { values: { greeting: 'a\nb' }, version: 'saved-0' })
+    await remote.emit(form, 'change', { values: { greeting: 'fine' }, dirty: true, valid: true })
+    // Removing a property sends null, which the platform treats as removed.
+    expect(remote.find('ui-text-field').properties.error ?? undefined).toBeUndefined()
+    // A submit the platform let through but the app refuses names the error and redraws the
+    // form, which answers the submit the platform waits for.
+    const before = remote.find('ui-form').properties.values
+    await remote.emit(form, 'submit', { values: { greeting: 'a\tb' }, version: 'saved-0' })
+    expect(remote.find('ui-text-field').properties.error).toContain('120 characters')
+    expect(remote.find('ui-form').properties.values).not.toBe(before)
     expect(remote.calls.map(({ operationId }) => operationId)).toEqual(['get-host-greeting'])
+})
+
+test('Before the platform sends the context the dialog loads, and never shows read-only', async () => {
+    const remote = await open({ answer: app(), withContext: false })
+    expect(remote.all('ui-state').map((state) => state.properties.kind)).toEqual(['loading'])
+    expect(remote.text()).not.toContain('may not change it')
+    expect(remote.calls).toEqual([])
+    await remote.updateContext({})
+    expect(remote.find('ui-form').properties.values).toEqual({ greeting: 'Moin!' })
 })
 
 test('A failed save says so and keeps the form', async () => {

@@ -56,7 +56,10 @@ async function store(path: string, hosts: ReadonlyMap<string, string>) {
  * Loads the greetings once and writes every change atomically, one change after the other, so a
  * read never sees half a change and a crash keeps the previous file.
  */
-export async function openHostGreetingStore(path = statePath): Promise<HostGreetingStore> {
+export async function openHostGreetingStore(
+    path = statePath,
+    limit = maxHostGreetings,
+): Promise<HostGreetingStore> {
     let hosts = await load(path)
     let pending = Promise.resolve()
     return {
@@ -72,8 +75,9 @@ export async function openHostGreetingStore(path = statePath): Promise<HostGreet
         save(hostId, greeting) {
             const write = pending.then(async () => {
                 if ((hosts.get(hostId) ?? null) === greeting) return true
-                if (greeting !== null && !hosts.has(hostId) && hosts.size >= maxHostGreetings)
-                    return false
+                // Greetings of removed hosts stay until a save removes them; a fork that keeps
+                // many hosts should prune them against listProxyHosts before the limit refuses.
+                if (greeting !== null && !hosts.has(hostId) && hosts.size >= limit) return false
                 const next = new Map(hosts)
                 if (greeting === null) next.delete(hostId)
                 else next.set(hostId, greeting)

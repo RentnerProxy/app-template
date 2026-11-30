@@ -67,11 +67,14 @@ export async function openAppUi({
     answer,
     permissionKeys = ['greeting-read', 'greeting-write'],
     locale = 'en-GB',
+    withContext = true,
 }: {
     app: ReactNode
     answer: Answer
     permissionKeys?: string[]
     locale?: string
+    /** False keeps the context back, as before the platform sends it after the bootstrap. */
+    withContext?: boolean
 }) {
     const root: RemoteNode = {
         id: '~',
@@ -195,7 +198,7 @@ export async function openAppUi({
         session.port2,
     ])
     await settle()
-    send({ type: 'context', ...context })
+    if (withContext) send({ type: 'context', ...context })
     await settle(12)
 
     function all(element: string, from: RemoteNode = root): RemoteNode[] {

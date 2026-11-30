@@ -89,6 +89,23 @@ test.skipIf(process.platform !== 'linux')(
                 const stored = await first.callGreeting('get-greeting', {})
                 expect(stored.status).toBe(200)
                 expect(await stored.json()).toStrictEqual({ greeting })
+                // The host table column asks about a whole page of 100 hosts in one request.
+                const hosts = Array.from(
+                    { length: 100 },
+                    (_, index) => `0198d98a-0000-7000-8000-${String(index).padStart(12, '0')}`,
+                )
+                const hostSave = await first.callOperation('save-host-greeting', {
+                    hostId: hosts[7],
+                    greeting: 'Moin!',
+                })
+                expect(hostSave.status).toBe(200)
+                const cells = await first.callOperation('get-host-greetings', {
+                    proxyHostIds: hosts,
+                })
+                expect(cells.status).toBe(200)
+                expect(await cells.json()).toStrictEqual({
+                    cells: [{ proxyHostId: hosts[7], text: 'Moin!' }],
+                })
             } finally {
                 await first.stop()
             }
