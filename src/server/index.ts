@@ -6,6 +6,7 @@ import { defaultGreeting, isRecord, isRecordId, readGreeting } from '@/lib/greet
 
 import appConfig from '../../app.config.json'
 import { protocolVersion, readBootstrap } from './bootstrap.ts'
+import { hostOperationIds, openHostGreetingStore, runHostOperation } from './host-greetings.ts'
 import { hasJsonContentType, maxJsonSize, readJson } from './json.ts'
 import { createPlatformClient } from './platform-client.ts'
 import { verifyPlatformContextService } from './platform-context.ts'
@@ -59,6 +60,7 @@ async function start(): Promise<void> {
     const { appSocket, appAuthorization, installationId } = bootstrap
     const generation = String(bootstrap.generation)
     let greeting = await loadGreetingService()
+    const hostGreetings = await openHostGreetingStore()
     let pendingWrite = Promise.resolve()
 
     const previousMask = process.umask(0o117)
@@ -90,8 +92,12 @@ async function start(): Promise<void> {
                               providers: [],
                           })
                 }
-                const reading = url.pathname === '/app/v1/api/get-greeting'
-                if (!reading && url.pathname !== '/app/v1/api/save-greeting') {
+                const operation = url.pathname.startsWith('/app/v1/api/')
+                    ? url.pathname.slice('/app/v1/api/'.length)
+                    : ''
+                const reading = operation === 'get-greeting'
+                const hostOperation = hostOperationIds.includes(operation)
+                if (!reading && !hostOperation && operation !== 'save-greeting') {
                     return problem(404, 'notFound', 'Operation not found')
                 }
                 if (request.method !== 'POST') return methodNotAllowed('POST')
@@ -102,6 +108,13 @@ async function start(): Promise<void> {
                     return problem(415, 'invalidRequest', 'Expected a JSON request')
                 }
                 const input = await readJson(request.body).catch(() => undefined)
+                if (hostOperation) {
+                    // Saving a host's greeting sets an absolute value, so a repeat is harmless.
+                    const result = await runHostOperation(operation, input, hostGreetings)
+                    return result.ok
+                        ? Response.json(result.body)
+                        : problem(result.status, result.code, result.title)
+                }
                 if (reading) {
                     if (!isRecord(input) || Object.keys(input).length !== 0) {
                         return problem(400, 'invalidRequest', 'Expected an empty object')

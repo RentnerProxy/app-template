@@ -1,0 +1,46 @@
+/** The dialog's text; the platform draws plain text only, so the app picks the language. */
+export const hostGreetingCopy = {
+    en: {
+        title: 'Host greeting',
+        field: 'Greeting for this host',
+        help: 'Shown in the Greeting column of the proxy host table. Leave it empty to remove it.',
+        invalid: 'Use at most 120 characters, without line breaks or spaces at either end.',
+        save: 'Save greeting',
+        discard: 'Discard changes',
+        dirty: 'Unsaved changes',
+        close: 'Close',
+        none: 'This host has no greeting yet.',
+        readOnly: 'You can view this greeting, but you may not change it.',
+        denied: 'You do not have permission to view greetings.',
+        loading: 'Loading the greeting…',
+        loadError: 'The greeting could not be loaded. Reopen the dialog to try again.',
+        savedTitle: 'Greeting saved',
+        saved: 'The greeting of this host was saved.',
+        saveErrorTitle: 'Greeting not saved',
+        saveError: 'The greeting could not be saved. Try again in a moment.',
+        missingHost: 'No proxy host was passed to this dialog.',
+    },
+    de: {
+        title: 'Host-Gruß',
+        field: 'Gruß für diesen Host',
+        help: 'Erscheint in der Spalte „Gruß“ der Proxy-Host-Tabelle. Leer lassen, um ihn zu entfernen.',
+        invalid:
+            'Höchstens 120 Zeichen, ohne Zeilenumbrüche und ohne Leerzeichen am Anfang oder Ende.',
+        save: 'Gruß speichern',
+        discard: 'Änderungen verwerfen',
+        dirty: 'Ungespeicherte Änderungen',
+        close: 'Schließen',
+        none: 'Dieser Host hat noch keinen Gruß.',
+        readOnly: 'Du kannst diesen Gruß ansehen, aber nicht ändern.',
+        denied: 'Du hast keine Berechtigung, Grüße anzusehen.',
+        loading: 'Gruß wird geladen…',
+        loadError: 'Der Gruß konnte nicht geladen werden. Öffne den Dialog erneut.',
+        savedTitle: 'Gruß gespeichert',
+        saved: 'Der Gruß dieses Hosts wurde gespeichert.',
+        saveErrorTitle: 'Gruß nicht gespeichert',
+        saveError: 'Der Gruß konnte nicht gespeichert werden. Versuche es gleich erneut.',
+        missingHost: 'Diesem Dialog wurde kein Proxy-Host übergeben.',
+    },
+}
+
+export type HostGreetingLabels = (typeof hostGreetingCopy)['en']

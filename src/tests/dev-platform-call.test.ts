@@ -38,6 +38,9 @@ test('Every app operation declares the permission the preview checks', () => {
     expect(Object.fromEntries(operationPermissions)).toEqual({
         'get-greeting': 'greeting-read',
         'save-greeting': 'greeting-write',
+        'get-host-greetings': 'greeting-read',
+        'get-host-greeting': 'greeting-read',
+        'save-host-greeting': 'greeting-write',
     })
 })
 

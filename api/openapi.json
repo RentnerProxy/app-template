@@ -1,11 +1,58 @@
 {
     "openapi": "3.1.0",
-    "info": { "title": "Greeting", "version": "1.1.0" },
-    "security": [{ "AppCredential": [] }],
+    "info": {
+        "title": "Greeting",
+        "version": "1.2.0"
+    },
+    "security": [
+        {
+            "AppCredential": []
+        }
+    ],
     "x-rentnerproxy-ui": {
         "routes": ["overview", "details"],
         "dialogs": ["confirm-save"],
         "events": []
+    },
+    "x-rentnerproxy-extensions": {
+        "version": "1.0.0",
+        "extensions": [
+            {
+                "target": "app.page",
+                "id": "greeting",
+                "title": {
+                    "en": "Greeting",
+                    "de": "Gruß"
+                },
+                "permission": "greeting-read",
+                "entry": "overview",
+                "navigation": {
+                    "group": "apps",
+                    "icon": "puzzle"
+                }
+            },
+            {
+                "target": "proxyHosts.table.column",
+                "id": "host-greeting",
+                "title": {
+                    "en": "Greeting",
+                    "de": "Gruß"
+                },
+                "permission": "greeting-read",
+                "entry": "get-host-greetings",
+                "action": "edit-host-greeting"
+            },
+            {
+                "target": "proxyHosts.table.rowAction",
+                "id": "edit-host-greeting",
+                "title": {
+                    "en": "Greeting",
+                    "de": "Gruß"
+                },
+                "permission": "greeting-read",
+                "entry": "overview"
+            }
+        ]
     },
     "x-rentnerproxy-native-ui": {
         "formatVersion": 1,
@@ -13,15 +60,24 @@
             {
                 "kind": "form",
                 "route": "overview",
-                "label": { "en": "Overview", "de": "Übersicht" },
+                "label": {
+                    "en": "Overview",
+                    "de": "Übersicht"
+                },
                 "read": "get-greeting",
                 "write": "save-greeting",
                 "confirm": "confirm-save",
-                "submitLabel": { "en": "Save greeting", "de": "Gruß speichern" },
+                "submitLabel": {
+                    "en": "Save greeting",
+                    "de": "Gruß speichern"
+                },
                 "fields": [
                     {
                         "field": "greeting",
-                        "label": { "en": "New greeting", "de": "Neuer Gruß" },
+                        "label": {
+                            "en": "New greeting",
+                            "de": "Neuer Gruß"
+                        },
                         "help": {
                             "en": "The greeting is saved in this app installation.",
                             "de": "Der Gruß wird in dieser App-Installation gespeichert."
@@ -41,7 +97,15 @@
                     "de": "Dein Gruß wird in dieser App-Installation gespeichert."
                 },
                 "read": "get-greeting",
-                "columns": [{ "field": "greeting", "label": { "en": "Greeting", "de": "Gruß" } }]
+                "columns": [
+                    {
+                        "field": "greeting",
+                        "label": {
+                            "en": "Greeting",
+                            "de": "Gruß"
+                        }
+                    }
+                ]
             }
         ]
     },
@@ -49,12 +113,17 @@
         "/app/v1/api/get-greeting": {
             "post": {
                 "operationId": "get-greeting",
-                "x-rentnerproxy-access": { "permissionKey": "greeting-read" },
+                "x-rentnerproxy-access": {
+                    "permissionKey": "greeting-read"
+                },
                 "requestBody": {
                     "required": true,
                     "content": {
                         "application/json": {
-                            "schema": { "type": "object", "additionalProperties": false }
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": false
+                            }
                         }
                     }
                 },
@@ -63,7 +132,9 @@
                         "description": "The saved greeting.",
                         "content": {
                             "application/json": {
-                                "schema": { "$ref": "#/components/schemas/Greeting" }
+                                "schema": {
+                                    "$ref": "#/components/schemas/Greeting"
+                                }
                             }
                         }
                     }
@@ -73,12 +144,16 @@
         "/app/v1/api/save-greeting": {
             "post": {
                 "operationId": "save-greeting",
-                "x-rentnerproxy-access": { "permissionKey": "greeting-write" },
+                "x-rentnerproxy-access": {
+                    "permissionKey": "greeting-write"
+                },
                 "requestBody": {
                     "required": true,
                     "content": {
                         "application/json": {
-                            "schema": { "$ref": "#/components/schemas/Greeting" }
+                            "schema": {
+                                "$ref": "#/components/schemas/Greeting"
+                            }
                         }
                     }
                 },
@@ -87,7 +162,124 @@
                         "description": "The new greeting.",
                         "content": {
                             "application/json": {
-                                "schema": { "$ref": "#/components/schemas/Greeting" }
+                                "schema": {
+                                    "$ref": "#/components/schemas/Greeting"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/app/v1/api/get-host-greetings": {
+            "post": {
+                "operationId": "get-host-greetings",
+                "summary": "The greeting column of the platform's proxy host table: the greeting of each requested host that has one. The platform asks once per visible page and drops the cells of hosts the user may not see.",
+                "x-rentnerproxy-access": {
+                    "permissionKey": "greeting-read",
+                    "results": {
+                        "capability": {
+                            "id": "proxy.hosts.read.v1",
+                            "scope": "proxyHosts"
+                        },
+                        "listField": "cells",
+                        "resourceIdField": "proxyHostId"
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/HostGreetingsQuery"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "At most one cell per requested host.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HostGreetingCells"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/app/v1/api/get-host-greeting": {
+            "post": {
+                "operationId": "get-host-greeting",
+                "summary": "The greeting of one proxy host, for its row action dialog.",
+                "x-rentnerproxy-access": {
+                    "permissionKey": "greeting-read",
+                    "resource": {
+                        "capability": {
+                            "id": "proxy.hosts.read.v1",
+                            "scope": "proxyHosts"
+                        },
+                        "resourceIdField": "hostId"
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/HostSelector"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The host and its greeting, or null.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HostGreeting"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/app/v1/api/save-host-greeting": {
+            "post": {
+                "operationId": "save-host-greeting",
+                "summary": "Set the greeting of one proxy host, or remove it with null. Saving the stored value again changes nothing.",
+                "x-rentnerproxy-access": {
+                    "permissionKey": "greeting-write",
+                    "resource": {
+                        "capability": {
+                            "id": "proxy.hosts.read.v1",
+                            "scope": "proxyHosts"
+                        },
+                        "resourceIdField": "hostId"
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/HostGreeting"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The host and its new greeting.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HostGreeting"
+                                }
                             }
                         }
                     }
@@ -110,6 +302,79 @@
                 "properties": {
                     "greeting": {
                         "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "pattern": "^[^\\s\\x00-\\x1f\\x7f-\\x9f](?:[^\\x00-\\x1f\\x7f-\\x9f]*[^\\s\\x00-\\x1f\\x7f-\\x9f])?$"
+                    }
+                },
+                "additionalProperties": false
+            },
+            "HostGreetingsQuery": {
+                "type": "object",
+                "required": ["proxyHostIds"],
+                "properties": {
+                    "proxyHostIds": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "items": {
+                            "type": "string",
+                            "description": "A platform proxy host ID: a lowercase UUID.",
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                        }
+                    }
+                },
+                "additionalProperties": false
+            },
+            "HostGreetingCells": {
+                "type": "object",
+                "required": ["cells"],
+                "properties": {
+                    "cells": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                            "type": "object",
+                            "required": ["proxyHostId", "text"],
+                            "properties": {
+                                "proxyHostId": {
+                                    "type": "string"
+                                },
+                                "text": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 120
+                                }
+                            },
+                            "additionalProperties": false
+                        }
+                    }
+                },
+                "additionalProperties": false
+            },
+            "HostSelector": {
+                "type": "object",
+                "required": ["hostId"],
+                "properties": {
+                    "hostId": {
+                        "type": "string",
+                        "description": "The platform proxy host ID: a lowercase UUID.",
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                    }
+                },
+                "additionalProperties": false
+            },
+            "HostGreeting": {
+                "type": "object",
+                "required": ["hostId", "greeting"],
+                "properties": {
+                    "hostId": {
+                        "type": "string",
+                        "description": "The platform proxy host ID: a lowercase UUID.",
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                    },
+                    "greeting": {
+                        "type": ["string", "null"],
                         "minLength": 1,
                         "maxLength": 120,
                         "pattern": "^[^\\s\\x00-\\x1f\\x7f-\\x9f](?:[^\\x00-\\x1f\\x7f-\\x9f]*[^\\s\\x00-\\x1f\\x7f-\\x9f])?$"
