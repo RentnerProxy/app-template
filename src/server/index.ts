@@ -2,12 +2,14 @@ import { randomUUID, timingSafeEqual } from 'node:crypto'
 import { chmodSync } from 'node:fs'
 import { rename, rm, writeFile } from 'node:fs/promises'
 
+import { rpcLimits } from '@rentnerproxy/app-contracts'
+
 import { defaultGreeting, isRecord, isRecordId, readGreeting } from '@/lib/greeting.ts'
 
 import appConfig from '../../app.config.json'
 import { protocolVersion, readBootstrap } from './bootstrap.ts'
 import { hostOperationIds, openHostGreetingStore, runHostOperation } from './host-greetings.ts'
-import { hasJsonContentType, maxJsonSize, readJson } from './json.ts'
+import { hasJsonContentType, readJson } from './json.ts'
 import { createPlatformClient } from './platform-client.ts'
 import { verifyPlatformContextService } from './platform-context.ts'
 
@@ -68,7 +70,7 @@ async function start(): Promise<void> {
         const server = Bun.serve({
             unix: appSocket,
             development: false,
-            maxRequestBodySize: maxJsonSize,
+            maxRequestBodySize: rpcLimits.maxJsonBytes,
             async fetch(request) {
                 const authorization = Buffer.from(request.headers.get('Authorization') ?? '')
                 if (
@@ -107,7 +109,9 @@ async function start(): Promise<void> {
                 if (!request.body || !hasJsonContentType(request.headers)) {
                     return problem(415, 'invalidRequest', 'Expected a JSON request')
                 }
-                const input = await readJson(request.body).catch(() => undefined)
+                const input = await readJson(request.body, rpcLimits.maxJsonBytes).catch(
+                    () => undefined,
+                )
                 if (hostOperation) {
                     // Saving a host's greeting sets an absolute value, so a repeat is harmless.
                     const result = await runHostOperation(operation, input, hostGreetings)

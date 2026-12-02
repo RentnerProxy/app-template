@@ -1,5 +1,7 @@
 import { join } from 'node:path'
 
+import { rpcLimits } from '@rentnerproxy/app-contracts'
+
 import { isRecord, isRecordId, readGreeting } from '../../src/lib/greeting.ts'
 
 import { answerPlatformCall } from './platform-call.ts'
@@ -134,7 +136,7 @@ export async function startDevHost({
             hostname: '127.0.0.1',
             port,
             development: false,
-            maxRequestBodySize: 4096,
+            maxRequestBodySize: rpcLimits.maxJsonBytes,
             async fetch(request, listener) {
                 const { host, origin } = listener.url
                 if (request.headers.get('Host') !== host) return new Response(null, { status: 403 })

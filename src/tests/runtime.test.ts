@@ -14,10 +14,10 @@ test.skipIf(process.platform !== 'linux')(
         const executable = process.env.GREETING_APP_EXECUTABLE
         const options = { dataDirectory, ...(executable && { executable }) }
         try {
-            // A 1.1.0 platform negotiates 1.0.0 for `>=1.0.0` ranges, so it never tells 1.1.0.
+            // The app protocol stays at 1.0.0, and the platform API must support filtered results.
             for (const versions of [
                 { appProtocol: '1.1.0', platformApi: '1.1.0', uiBridge: '1.1.0' },
-                { ...negotiatedVersions, platformApi: '1.1.0' },
+                { ...negotiatedVersions, platformApi: '1.0.0' },
             ]) {
                 await expect(startDevRuntime({ ...options, versions })).rejects.toThrow(
                     'Greeting app exited before readiness',
@@ -59,7 +59,7 @@ test.skipIf(process.platform !== 'linux')(
                     installationId: first.installationId,
                     generation: first.generation,
                     runtimeProfile: app.requires.runtimeProfile,
-                    versions: { appProtocol: '1.0.0', platformApi: '1.0.0', uiBridge: '1.3.0' },
+                    versions: { appProtocol: '1.0.0', platformApi: '1.1.0', uiBridge: '1.3.0' },
                     capabilities: app.capabilities,
                 })
                 const deniedContext = await first.fetchCore({ credential: 'a'.repeat(43) })

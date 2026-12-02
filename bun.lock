@@ -6,8 +6,8 @@
       "name": "rentnerproxy-app-template",
       "dependencies": {
         "@rentnerkev/toasts": "3.9.1",
-        "@rentnerproxy/app-contracts": "1.8.1",
-        "@rentnerproxy/app-ui": "1.8.1",
+        "@rentnerproxy/app-contracts": "1.9.0",
+        "@rentnerproxy/app-ui": "1.9.0",
         "react": "19.3.1",
         "react-dom": "19.3.1",
       },
@@ -72,9 +72,9 @@
 
     "@rentnerkev/toasts": ["@rentnerkev/toasts@3.9.1", "", { "peerDependencies": { "lucide-react": "^1.0.0", "react": "^19.0.0", "react-dom": "^19.0.0" } }, "sha512-1lR/lWrjixPl2B0FILwJpXquwcMksRKQhPYSfR9zBwq4RBC9jb9G48jO25bjCeEoCrPqAhBnO6WP1fFApbtIWA=="],
 
-    "@rentnerproxy/app-contracts": ["@rentnerproxy/app-contracts@1.8.1", "", { "dependencies": { "zod": "^4.6.7" } }, "sha512-OtK4Ok9wIUzQLdkfFMMz8yDdGy0ViMAWdcgF1LxqeNiTr8ZiqrHW3KomkAAKRh0vFPkiJ0DlfQYTbWkdLGs2HA=="],
+    "@rentnerproxy/app-contracts": ["@rentnerproxy/app-contracts@1.9.0", "", { "dependencies": { "zod": "^4.6.7" } }, "sha512-i7p10G0KWSrOjZ/I0wbU8yvJ7c8FGHfjXPrd5sRuNN8wuds9gKI64S3KQtbbovlmolaMDk6bBn+YI4CUddVypg=="],
 
-    "@rentnerproxy/app-ui": ["@rentnerproxy/app-ui@1.8.1", "", { "dependencies": { "@remote-dom/core": "1.12.1", "@rentnerproxy/app-contracts": "1.8.1" }, "peerDependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" }, "optionalPeers": ["react", "react-dom"] }, "sha512-SLzaGw7UvW2REN/VmhhBBnYnFFhnkymVs+25ndamKozHTukBFBxcYt7NzJy29q0YGBoujomeC+XaIrFGofNLXQ=="],
+    "@rentnerproxy/app-ui": ["@rentnerproxy/app-ui@1.9.0", "", { "dependencies": { "@remote-dom/core": "1.12.1", "@rentnerproxy/app-contracts": "1.9.0" }, "peerDependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" }, "optionalPeers": ["react", "react-dom"] }, "sha512-ef2RrXafRRcFoZsL54PfUiF2w/pbNdMdrH4kM2cWilzUOgajYMaH8MKHFPPEP3j3bcB0LS8wi6kWMv/NVDqBCA=="],
 
     "@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
 
