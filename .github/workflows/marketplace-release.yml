@@ -5,8 +5,8 @@ name: Notify Marketplace of a published release
 # Enable it only after Marketplace's release receiver has been deployed and verified.
 #
 # Temporary delivery failures get up to three attempts.
-# To replay delivery after the job fails, get the GitHub release ID with:
-#   gh api 'repos/{owner}/{repo}/releases/tags/<tag>' --jq '.id'
+# To replay delivery after the job fails, get the GitHub release ID with jq 1.7+:
+#   gh api 'repos/{owner}/{repo}/releases/tags/<tag>' | jq -r '.id'
 # Then run this workflow on the default branch with that same ID:
 #   gh workflow run marketplace-release.yml -f release_id=<id>
 #
@@ -57,12 +57,28 @@ jobs:
               uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
               env:
                   REGISTRATION_ID: ${{ vars.MARKETPLACE_REGISTRATION_ID }}
-                  RELEASE_ID: ${{ inputs.release_id || github.event.release.id }}
+                  RELEASE_ID: ${{ inputs.release_id }}
               with:
                   debug: false
                   script: |
-                      const { REGISTRATION_ID: registrationId, RELEASE_ID: releaseId } = process.env
-                      if (!/^[1-9][0-9]{0,19}$/.test(releaseId)) {
+                      const { REGISTRATION_ID: registrationId, GITHUB_EVENT_NAME, GITHUB_EVENT_PATH } = process.env
+                      let releaseId = process.env.RELEASE_ID
+                      if (!releaseId && GITHUB_EVENT_NAME === 'release') {
+                          try {
+                              // Keep the original decimal digits from the event payload.
+                              const { readFile } = require('node:fs/promises')
+                              const event = JSON.parse(await readFile(GITHUB_EVENT_PATH, 'utf8'), (key, value, context) =>
+                                  key === 'id' && typeof value === 'number' ? context.source : value,
+                              )
+                              if (event.action === 'published') {
+                                  releaseId = event.release?.id
+                              }
+                          } catch {
+                              throw new Error('Could not read the GitHub release ID from the published event.')
+                          }
+                      }
+
+                      if (typeof releaseId !== 'string' || !/^[1-9][0-9]{0,19}$/.test(releaseId)) {
                           throw new Error('Provide the numeric GitHub release ID.')
                       }
 
