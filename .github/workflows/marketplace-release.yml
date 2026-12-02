@@ -53,97 +53,19 @@ jobs:
             contents: read
             id-token: write
         steps:
+            - name: Check out repository
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Set up pinned Bun
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+              with:
+                  bun-version-file: package.json
+
             - name: Send release notification
-              uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
               env:
                   REGISTRATION_ID: ${{ vars.MARKETPLACE_REGISTRATION_ID }}
                   RELEASE_ID: ${{ inputs.release_id }}
-              with:
-                  debug: false
-                  script: |
-                      const { REGISTRATION_ID: registrationId, GITHUB_EVENT_NAME, GITHUB_EVENT_PATH } = process.env
-                      let releaseId = process.env.RELEASE_ID
-                      if (!releaseId && GITHUB_EVENT_NAME === 'release') {
-                          try {
-                              // Keep the original decimal digits from the event payload.
-                              const { readFile } = require('node:fs/promises')
-                              const event = JSON.parse(await readFile(GITHUB_EVENT_PATH, 'utf8'), (key, value, context) =>
-                                  key === 'id' && typeof value === 'number' ? context.source : value,
-                              )
-                              if (event.action === 'published') {
-                                  releaseId = event.release?.id
-                              }
-                          } catch {
-                              throw new Error('Could not read the GitHub release ID from the published event.')
-                          }
-                      }
-
-                      if (typeof releaseId !== 'string' || !/^[1-9][0-9]{0,19}$/.test(releaseId)) {
-                          throw new Error('Provide the numeric GitHub release ID.')
-                      }
-
-                      let release
-                      try {
-                          const response = await github.rest.repos.getRelease({
-                              ...context.repo,
-                              release_id: releaseId,
-                          })
-                          release = response.data
-                      } catch {
-                          throw new Error('Could not look up the GitHub release by ID in this repository.')
-                      }
-
-                      if (release.draft !== false || release.prerelease !== false || !release.published_at) {
-                          core.notice('Skipped a release that is not a published regular release.')
-                          return
-                      }
-
-                      const retryMessage = ' Retry with the same release ID after resolving the error.'
-                      let token
-                      try {
-                          token = await core.getIDToken('rentnerproxy-marketplace-release')
-                      } catch {
-                          throw new Error('Could not authenticate the Marketplace notification.' + retryMessage)
-                      }
-
-                      const body = JSON.stringify({ registrationId, releaseId })
-                      const maxAttempts = 3
-                      const maxRetryDelaySeconds = 15
-                      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-                          let response
-                          try {
-                              response = await fetch('https://market.rentner.dev/api/marketplace/v1/release-events', {
-                                  method: 'POST',
-                                  headers: {
-                                      Authorization: 'Bearer ' + token,
-                                      'Content-Type': 'application/json',
-                                  },
-                                  body,
-                                  redirect: 'manual',
-                                  signal: AbortSignal.timeout(15_000),
-                              })
-                          } catch {
-                              // The receiver may have accepted the POST before the connection failed.
-                          }
-
-                          if (response?.status === 202) {
-                              core.info('Marketplace accepted the release notification.')
-                              return
-                          }
-
-                          const failure = response
-                              ? 'Marketplace returned HTTP ' + response.status + '.'
-                              : 'Could not deliver the Marketplace notification.'
-                          const retryable = !response || [500, 502, 503, 504].includes(response.status)
-                          if (!retryable || attempt === maxAttempts) {
-                              throw new Error(failure + retryMessage)
-                          }
-
-                          const retryAfter = response?.headers.get('Retry-After')?.trim()
-                          const delaySeconds = /^\d+$/.test(retryAfter ?? '') ? Number(retryAfter) : attempt
-                          if (delaySeconds > maxRetryDelaySeconds) {
-                              throw new Error(failure + retryMessage)
-                          }
-
-                          await new Promise(resolve => setTimeout(resolve, delaySeconds * 1000))
-                      }
+                  GITHUB_TOKEN: ${{ github.token }}
+              run: bun --no-env-file .github/scripts/marketplace-release.ts
