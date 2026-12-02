@@ -171,12 +171,16 @@ try {
                 const response = await fetch(new URL('/dev/v1/platform-call', host.url), {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        operationId,
-                        payload,
-                        idempotencyKey: 'smoke-preview',
-                        permissionKeys,
-                    }),
+                    body: JSON.stringify(
+                        {
+                            operationId,
+                            payload,
+                            idempotencyKey: 'smoke-preview',
+                            permissionKeys,
+                        },
+                        null,
+                        2,
+                    ),
                 })
                 return (await response.json()) as { ok: boolean; problem?: { code: string } }
             }
@@ -186,6 +190,20 @@ try {
             })
             const denied = await forward('save-greeting', ['greeting-read'], { greeting: 'Hi' })
             equal(denied.problem?.code, 'scopeDenied')
+            // A full page of host IDs plus the preview envelope can exceed 4 KiB.
+            const proxyHostIds = Array.from(
+                { length: 100 },
+                (_, index) => `0198d98a-0000-7000-8000-${String(index).padStart(12, '0')}`,
+            )
+            deepEqual(await forward('get-host-greetings', ['greeting-read'], { proxyHostIds }), {
+                ok: true,
+                payload: { cells: [] },
+            })
+            // The starter backend applies operation validation to JSON above the old transport cap.
+            const invalid = await forward('save-greeting', ['greeting-write'], {
+                greeting: 'a'.repeat(5_000),
+            })
+            equal(invalid.problem?.code, 'invalidRequest')
             console.log('Packaged Greeting passed the sandboxed browser smoke')
         } finally {
             await browser.close()

@@ -1,4 +1,4 @@
-export const maxJsonSize = 4096
+const maxJsonSize = 4096
 
 /** A JSON document is larger than allowed. Reading it again cannot succeed. */
 export class JsonSizeError extends Error {

@@ -1,17 +1,17 @@
 import { expect, test } from 'bun:test'
 import { join } from 'node:path'
 
-import { checkUiExtensions, parseAppManifest } from '@rentnerproxy/app-contracts'
+import { checkUiExtensions, validateAppUi } from '@rentnerproxy/app-contracts'
 
 import openapi from '../../api/openapi.json'
 import app from '../../app.config.json'
 
 const root = join(import.meta.dir, '../..')
 
-test('app.config.json satisfies the published manifest contract', () => {
+test('The package manifest and OpenAPI satisfy the published app UI contract', () => {
     const source = { repositoryId: '1', commit: '0'.repeat(40) }
     for (const target of ['linux-amd64', 'linux-arm64'] as const) {
-        expect(() => parseAppManifest({ ...app, target, source })).not.toThrow()
+        expect(() => validateAppUi({ ...app, target, source }, openapi)).not.toThrow()
     }
 })
 
