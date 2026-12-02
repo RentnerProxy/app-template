@@ -4,7 +4,8 @@ name: Notify Marketplace of a published release
 # repository registration ID into the Actions repository variable MARKETPLACE_REGISTRATION_ID.
 # Enable it only after Marketplace's release receiver has been deployed and verified.
 #
-# To replay delivery, get the GitHub release ID with:
+# Temporary delivery failures get up to three attempts.
+# To replay delivery after the job fails, get the GitHub release ID with:
 #   gh api 'repos/{owner}/{repo}/releases/tags/<tag>' --jq '.id'
 # Then run this workflow on the default branch with that same ID:
 #   gh workflow run marketplace-release.yml -f release_id=<id>
@@ -81,25 +82,52 @@ jobs:
                           return
                       }
 
-                      let response
+                      const retryMessage = ' Retry with the same release ID after resolving the error.'
+                      let token
                       try {
-                          const token = await core.getIDToken('rentnerproxy-marketplace-release')
-                          response = await fetch('https://market.rentner.dev/api/marketplace/v1/release-events', {
-                              method: 'POST',
-                              headers: {
-                                  Authorization: 'Bearer ' + token,
-                                  'Content-Type': 'application/json',
-                              },
-                              body: JSON.stringify({ registrationId, releaseId }),
-                              redirect: 'error',
-                              signal: AbortSignal.timeout(30_000),
-                          })
+                          token = await core.getIDToken('rentnerproxy-marketplace-release')
                       } catch {
-                          throw new Error('Could not authenticate or deliver the Marketplace notification. Retry with the same release ID.')
+                          throw new Error('Could not authenticate the Marketplace notification.' + retryMessage)
                       }
 
-                      if (response.status !== 202) {
-                          throw new Error('Marketplace returned HTTP ' + response.status + '. Retry with the same release ID after resolving the error.')
-                      }
+                      const body = JSON.stringify({ registrationId, releaseId })
+                      const maxAttempts = 3
+                      const maxRetryDelaySeconds = 15
+                      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+                          let response
+                          try {
+                              response = await fetch('https://market.rentner.dev/api/marketplace/v1/release-events', {
+                                  method: 'POST',
+                                  headers: {
+                                      Authorization: 'Bearer ' + token,
+                                      'Content-Type': 'application/json',
+                                  },
+                                  body,
+                                  redirect: 'manual',
+                                  signal: AbortSignal.timeout(15_000),
+                              })
+                          } catch {
+                              // The receiver may have accepted the POST before the connection failed.
+                          }
 
-                      core.info('Marketplace accepted the release notification.')
+                          if (response?.status === 202) {
+                              core.info('Marketplace accepted the release notification.')
+                              return
+                          }
+
+                          const failure = response
+                              ? 'Marketplace returned HTTP ' + response.status + '.'
+                              : 'Could not deliver the Marketplace notification.'
+                          const retryable = !response || [500, 502, 503, 504].includes(response.status)
+                          if (!retryable || attempt === maxAttempts) {
+                              throw new Error(failure + retryMessage)
+                          }
+
+                          const retryAfter = response?.headers.get('Retry-After')?.trim()
+                          const delaySeconds = /^\d+$/.test(retryAfter ?? '') ? Number(retryAfter) : attempt
+                          if (delaySeconds > maxRetryDelaySeconds) {
+                              throw new Error(failure + retryMessage)
+                          }
+
+                          await new Promise(resolve => setTimeout(resolve, delaySeconds * 1000))
+                      }
