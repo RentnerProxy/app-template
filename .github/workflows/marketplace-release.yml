@@ -1,0 +1,105 @@
+name: Notify Marketplace of a published release
+
+# After the first reviewed app version is published in Marketplace, copy its
+# repository registration ID into the Actions repository variable MARKETPLACE_REGISTRATION_ID.
+# Enable it only after Marketplace's release receiver has been deployed and verified.
+#
+# To replay delivery, get the GitHub release ID with:
+#   gh api 'repos/{owner}/{repo}/releases/tags/<tag>' --jq '.id'
+# Then run this workflow on the default branch with that same ID:
+#   gh workflow run marketplace-release.yml -f release_id=<id>
+#
+# Releases created with GITHUB_TOKEN do not start a separate release workflow.
+# In the publishing workflow, expose the created release's REST id as a job output
+# and add a job like this after the release is published:
+#   notify-marketplace:
+#       needs: publish
+#       uses: ./.github/workflows/marketplace-release.yml
+#       permissions:
+#           contents: read
+#           id-token: write
+#       with:
+#           release_id: ${{ needs.publish.outputs.release_id }}
+
+on:
+    release:
+        types: [published]
+    workflow_dispatch:
+        inputs:
+            release_id:
+                description: GitHub ID of an existing published regular release
+                required: true
+                type: string
+    workflow_call:
+        inputs:
+            release_id:
+                description: GitHub ID of the published regular release
+                required: true
+                type: string
+
+permissions: {}
+
+jobs:
+    notify-marketplace:
+        name: Notify Marketplace
+        if: >-
+            vars.MARKETPLACE_REGISTRATION_ID != '' &&
+            (inputs.release_id != '' || github.event_name != 'release' ||
+             (github.event.release.draft == false && github.event.release.prerelease == false))
+        runs-on: ubuntu-24.04
+        timeout-minutes: 2
+        permissions:
+            contents: read
+            id-token: write
+        steps:
+            - name: Send release notification
+              uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+              env:
+                  REGISTRATION_ID: ${{ vars.MARKETPLACE_REGISTRATION_ID }}
+                  RELEASE_ID: ${{ inputs.release_id || github.event.release.id }}
+              with:
+                  debug: false
+                  script: |
+                      const { REGISTRATION_ID: registrationId, RELEASE_ID: releaseId } = process.env
+                      if (!/^[1-9][0-9]{0,19}$/.test(releaseId)) {
+                          throw new Error('Provide the numeric GitHub release ID.')
+                      }
+
+                      let release
+                      try {
+                          const response = await github.rest.repos.getRelease({
+                              ...context.repo,
+                              release_id: releaseId,
+                          })
+                          release = response.data
+                      } catch {
+                          throw new Error('Could not look up the GitHub release by ID in this repository.')
+                      }
+
+                      if (release.draft !== false || release.prerelease !== false || !release.published_at) {
+                          core.notice('Skipped a release that is not a published regular release.')
+                          return
+                      }
+
+                      let response
+                      try {
+                          const token = await core.getIDToken('rentnerproxy-marketplace-release')
+                          response = await fetch('https://market.rentner.dev/api/marketplace/v1/release-events', {
+                              method: 'POST',
+                              headers: {
+                                  Authorization: 'Bearer ' + token,
+                                  'Content-Type': 'application/json',
+                              },
+                              body: JSON.stringify({ registrationId, releaseId }),
+                              redirect: 'error',
+                              signal: AbortSignal.timeout(30_000),
+                          })
+                      } catch {
+                          throw new Error('Could not authenticate or deliver the Marketplace notification. Retry with the same release ID.')
+                      }
+
+                      if (response.status !== 202) {
+                          throw new Error('Marketplace returned HTTP ' + response.status + '. Retry with the same release ID after resolving the error.')
+                      }
+
+                      core.info('Marketplace accepted the release notification.')
