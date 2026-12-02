@@ -83,6 +83,10 @@ test.skipIf(process.platform !== 'linux')(
                 const initial = await first.callGreeting('get-greeting', {})
                 expect(initial.status).toBe(200)
                 expect(await initial.json()).toStrictEqual({ greeting: defaultGreeting })
+                // Preserve JSON whitespace to send a valid request above the old 4 KiB cap.
+                const padded = await first.callOperation('get-greeting', '{}'.padEnd(5_000, ' '))
+                expect(padded.status).toBe(200)
+                expect(await padded.json()).toStrictEqual({ greeting: defaultGreeting })
                 const save = await first.callGreeting('save-greeting', { greeting })
                 expect(save.status).toBe(200)
                 expect(await save.json()).toStrictEqual({ greeting })

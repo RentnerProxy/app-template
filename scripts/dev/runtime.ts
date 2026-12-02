@@ -127,10 +127,10 @@ export async function startDevRuntime({
         return callOperation(operation, payload, idempotencyKey, scope)
     }
 
-    /** Calls any app operation; the caller checks the ID and the permissions. */
+    /** Calls an app operation with a payload object or pre-encoded JSON. The caller checks access. */
     function callOperation(
         operationId: string,
-        payload: Record<string, unknown>,
+        payload: Record<string, unknown> | string,
         idempotencyKey: string = randomUUID(),
         scope?: Scope,
     ) {
@@ -142,7 +142,7 @@ export async function startDevRuntime({
                 'Content-Type': 'application/json',
                 'Idempotency-Key': idempotencyKey,
             },
-            body: JSON.stringify(payload),
+            body: typeof payload === 'string' ? payload : JSON.stringify(payload),
             signal: AbortSignal.timeout(timeoutMs),
         })
     }
